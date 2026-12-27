@@ -459,24 +459,51 @@ BEGIN
     SELECT v_total_affected AS affected_rows;
 END//
 
--- Trigger 3: Mark matching expense_splits as settled & log settlement in Listing_Audit_Log
+-- Trigger 3: Mark matching expense_splits as settled only when payment clears what is owed & log settlement
 CREATE TRIGGER trg_settlements_after_insert
 AFTER INSERT ON settlements
 FOR EACH ROW
 BEGIN
     DECLARE v_room_id INT UNSIGNED DEFAULT NULL;
+    DECLARE v_total_owed DECIMAL(10, 2) DEFAULT 0.00;
+    DECLARE v_total_settled DECIMAL(10, 2) DEFAULT 0.00;
 
-    UPDATE expense_splits es
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN es.user_id = NEW.payer_id AND se.paid_by_user_id = NEW.payee_id THEN es.owed_amount
+            WHEN es.user_id = NEW.payee_id AND se.paid_by_user_id = NEW.payer_id THEN -es.owed_amount
+            ELSE 0
+        END
+    ), 0.00)
+    INTO v_total_owed
+    FROM expense_splits es
     JOIN shared_expenses se ON se.expense_id = es.expense_id
-    SET es.is_settled = 1,
-        es.settled_at = NOW()
-    WHERE se.property_id = NEW.property_id
-      AND es.is_settled = 0
-      AND (
-          (es.user_id = NEW.payer_id AND se.paid_by_user_id = NEW.payee_id)
-          OR
-          (es.user_id = NEW.payee_id AND se.paid_by_user_id = NEW.payer_id)
-      );
+    WHERE se.property_id = NEW.property_id;
+
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN st.payer_id = NEW.payer_id AND st.payee_id = NEW.payee_id THEN st.amount
+            WHEN st.payer_id = NEW.payee_id AND st.payee_id = NEW.payer_id THEN -st.amount
+            ELSE 0
+        END
+    ), 0.00)
+    INTO v_total_settled
+    FROM settlements st
+    WHERE st.property_id = NEW.property_id;
+
+    IF (v_total_owed - v_total_settled) <= 0.01 THEN
+        UPDATE expense_splits es
+        JOIN shared_expenses se ON se.expense_id = es.expense_id
+        SET es.is_settled = 1,
+            es.settled_at = NOW()
+        WHERE se.property_id = NEW.property_id
+          AND es.is_settled = 0
+          AND (
+              (es.user_id = NEW.payer_id AND se.paid_by_user_id = NEW.payee_id)
+              OR
+              (es.user_id = NEW.payee_id AND se.paid_by_user_id = NEW.payer_id)
+          );
+    END IF;
 
     SELECT room_id INTO v_room_id
     FROM Rooms
