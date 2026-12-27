@@ -166,6 +166,7 @@ CREATE TABLE Reviews (
     rating TINYINT UNSIGNED NOT NULL,
     comment TEXT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_review_user_prop (reviewer_id, property_id),
     CONSTRAINT fk_rev_reviewer FOREIGN KEY (reviewer_id) REFERENCES Users(user_id) ON DELETE CASCADE,
     CONSTRAINT fk_rev_target FOREIGN KEY (target_user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
     CONSTRAINT fk_rev_prop FOREIGN KEY (property_id) REFERENCES Properties(property_id) ON DELETE CASCADE,

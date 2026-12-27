@@ -104,22 +104,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rating  = (int)($_POST['rating'] ?? 0);
         $comment = trim($_POST['comment'] ?? '');
 
+        $dupRev = $pdo->prepare('SELECT 1 FROM Reviews WHERE reviewer_id = ? AND property_id = ? LIMIT 1');
+        $dupRev->execute([(int)$user['user_id'], (int)$room['property_id']]);
+
         if (!$canReview) {
             flash('error', 'Only tenants with an Active or Completed lease on this property can submit a review.');
+        } elseif ($dupRev->fetchColumn()) {
+            flash('error', 'You have already reviewed this property.');
         } elseif ($rating < 1 || $rating > 5) {
             flash('error', 'Please select a rating between 1 and 5 stars.');
         } else {
-            $pdo->prepare(
-                'INSERT INTO Reviews (reviewer_id, target_user_id, property_id, rating, comment)
-                 VALUES (?, ?, ?, ?, ?)'
-            )->execute([
-                (int)$user['user_id'],
-                (int)$room['host_id'],
-                (int)$room['property_id'],
-                $rating,
-                $comment ?: null,
-            ]);
-            flash('success', 'Thank you! Your review has been posted.');
+            try {
+                $pdo->prepare(
+                    'INSERT INTO Reviews (reviewer_id, target_user_id, property_id, rating, comment)
+                     VALUES (?, ?, ?, ?, ?)'
+                )->execute([
+                    (int)$user['user_id'],
+                    (int)$room['host_id'],
+                    (int)$room['property_id'],
+                    $rating,
+                    $comment ?: null,
+                ]);
+                flash('success', 'Thank you! Your review has been posted.');
+            } catch (PDOException $ex) {
+                flash('error', $ex->getCode() === '23000'
+                    ? 'You have already reviewed this property.'
+                    : 'Could not submit review: ' . db_error_message($ex));
+            }
         }
         redirect('room.php?id=' . $roomId);
     }
