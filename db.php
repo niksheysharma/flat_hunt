@@ -10,6 +10,7 @@ const DB_PORT = 3306;
 const DB_NAME = 'flatmate_finder';
 const DB_USER = 'root';
 const DB_PASS = '';
+const DEMO_MODE = false;
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
