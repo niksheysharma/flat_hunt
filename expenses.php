@@ -123,6 +123,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $selectedPid > 0) {
             if (!in_array($payerId, $memberIds, true) || !in_array($payeeId, $memberIds, true)) {
                 throw new RuntimeException('Invalid flatmate selected for settlement.');
             }
+            if ($me !== $payerId && $me !== $payeeId) {
+                throw new RuntimeException('You can only record settlements where you are the payer or payee.');
+            }
 
             $call = $pdo->prepare('CALL sp_settle_between_flatmates(?, ?, ?, ?, ?)');
             $call->execute([$selectedPid, $payerId, $payeeId, $amount, $method]);

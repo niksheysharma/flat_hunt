@@ -9,15 +9,21 @@ if (!preg_match('#^[A-Za-z0-9_./?=&%-]*$#', $next) || str_contains($next, '//'))
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
 
-    // Demo switcher: one-click login as a seeded user
+    // Demo switcher: one-click login as a seeded @demo.com user when DEMO_MODE is enabled
     if (isset($_POST['demo_user'])) {
-        $stmt = db()->prepare('SELECT user_id, full_name FROM Users WHERE user_id = ?');
+        if (!DEMO_MODE) {
+            flash('error', 'Demo mode is disabled.');
+            redirect('login.php?next=' . urlencode($next));
+        }
+        $stmt = db()->prepare("SELECT user_id, full_name FROM Users WHERE user_id = ? AND email LIKE '%@demo.com'");
         $stmt->execute([(int)$_POST['demo_user']]);
         if ($u = $stmt->fetch()) {
             login_user((int)$u['user_id']);
             flash('success', 'Switched to ' . $u['full_name'] . '.');
             redirect($next);
         }
+        flash('error', 'Invalid demo account.');
+        redirect('login.php?next=' . urlencode($next));
     }
 
     $email = trim($_POST['email'] ?? '');
@@ -33,7 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('login.php?next=' . urlencode($next));
 }
 
-$demoUsers = db()->query('SELECT user_id, full_name, role FROM Users ORDER BY user_id LIMIT 6')->fetchAll();
+$demoUsers = DEMO_MODE
+    ? db()->query("SELECT user_id, full_name, role FROM Users WHERE email LIKE '%@demo.com' ORDER BY user_id LIMIT 6")->fetchAll()
+    : [];
 $pageTitle = 'Log in';
 require __DIR__ . '/header.php';
 ?>
@@ -50,6 +58,7 @@ require __DIR__ . '/header.php';
         <p class="muted small">No account? <a href="register.php">Register</a></p>
     </div>
 
+    <?php if (DEMO_MODE): ?>
     <div class="card">
         <h2>Quick demo switch</h2>
         <p class="muted small">Seeded users (password: <code>password123</code>)</p>
@@ -63,5 +72,6 @@ require __DIR__ . '/header.php';
             <?php endforeach; ?>
         </form>
     </div>
+    <?php endif; ?>
 </section>
 <?php require __DIR__ . '/footer.php'; ?>
