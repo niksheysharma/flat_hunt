@@ -45,6 +45,4 @@ FlatMate Finder helps hosts list available rooms and evaluate prospective flatma
 - To enable the quick-switch panel on `login.php` for local testing with the seeded `@demo.com` accounts (password: `password123`), set `const DEMO_MODE = true;` in `db.php`.
 - Keep `DEMO_MODE = false` outside local demos.
 
-## Team
 
-- `[Add team member names and who built what]`
